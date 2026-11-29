@@ -6,9 +6,23 @@
 *.pyc
 __pycache__/
 
+# Ignoring all pdfs except for the poster one
 *.pdf
+!poster/poster.pdf
 Exploratory Notebooks/AG2_check/*
 
 # Models
 models/
 *.pt
+
+# Poster elements just in case
+*.aux
+*.bbl
+*.blg
+*.log
+*.nav
+*.out
+*.snm
+*.toc
+*.fdb_latexmk
+*.fls
