@@ -9,7 +9,7 @@
 
 \usepackage[T1]{fontenc}
 \usepackage{lmodern}
-\usepackage[size=custom,width=118.9,height=84.1,scale=1.0]{beamerposter}
+\usepackage[size=custom,width=84.1,height=118.9,scale=1.0]{beamerposter}
 \usetheme{gemini}
 \usecolortheme{gemini}
 \usepackage{graphicx}
@@ -23,12 +23,13 @@
 % Lengths
 % ====================
 
+% A0 portrait, 2 columns: 3*0.03 + 2*0.455 = 1
 % If you have N columns, choose \sepwidth and \colwidth such that
 % (N+1)*\sepwidth + N*\colwidth = \paperwidth
 \newlength{\sepwidth}
 \newlength{\colwidth}
-\setlength{\sepwidth}{0.025\paperwidth}
-\setlength{\colwidth}{0.3\paperwidth}
+\setlength{\sepwidth}{0.03\paperwidth}
+\setlength{\colwidth}{0.455\paperwidth}
 
 \newcommand{\separatorcolumn}{\begin{column}{\sepwidth}\end{column}}
 
@@ -40,16 +41,16 @@
 
 \author{Alvaro del Cañizo, Javier Mascareña, Almudena Martín and Carlos Sampedro}
 
-\institute[shortinst]{\inst{1} Some Institute \samelineand \inst{2} Another Institute}
+\institute{Universidad Carlos III de Madrid}
 
 % ====================
 % Footer (optional)
 % ====================
 
 \footercontent{
-  \href{https://www.example.com}{https://www.example.com} \hfill
-  ABC Conference 2025, New York --- XYZ-1234 \hfill
-  \href{mailto:alyssa.p.hacker@example.com}{alyssa.p.hacker@example.com}}
+  Machine Learning for Healthcare --- Final Project \hfill
+  Universidad Carlos III de Madrid \hfill
+  December 2026}
 % (can be left out to remove footer)
 
 % ====================
@@ -70,64 +71,149 @@
 \begin{columns}[t]
 \separatorcolumn
 
+% ====================
+% LEFT COLUMN
+% ====================
 \begin{column}{\colwidth}
 
-  \begin{block}{Project Goal}
+  \begin{block}{1. Introduction \& Problem}
 
-    The goal of this project is to assess how effectively deep generative latent spaces capture underlying transcriptional profiles
-     and cell-type heterogeneity across breast cancer single cells while controlling for patient-level technical variation.
+    The goal of this project is to assess how effectively deep generative latent spaces capture underlying
+    transcriptional profiles and cell-type heterogeneity across breast cancer single cells while controlling
+    for patient-level technical variation.
 
     \begin{itemize}
-      \item \textbf{Clinical objective:} [TODO: What patient/tumour/treatment question are we addressing?]
-      \item \textbf{Representation aim:} [TODO: Learn patient-aware, batch-corrected single-cell embeddings suitable for downstream clinical/biological analysis.]
+      \item \textbf{Clinical question:} breast cancer is treated according to its subtype (ER+, HER2+ or TNBC). We ask what a single-cell latent space tells us about the patient and their tumour.
+      \item \textbf{Problem:} in single-cell data, cells from the same patient look alike for technical reasons. A good representation must keep cell-type biology while not grouping cells only by patient.
+      \item \textbf{Approach:} a sequence of models, from linear PCA to deep generative models, all evaluated on unseen patients with the same leak-free protocol.
     \end{itemize}
   \end{block}
 
-  \begin{block}{Exploratory Data Analysis (EDA) \& Hyperparameter Selection ($N_{\text{latent}}$ , $N_{\text{HVG}}$)}
+  \begin{block}{2. Data (EDA)}
 
-    [TO DO: Brief explanation of the EDA, initial insights, how many patients we have, what tumour types...
-    How N-HVG was chosen, How N_LATENT was chosen]
+    Wu et al.\ (2021) breast cancer atlas: \textbf{100,064 cells} from \textbf{26 primary tumours} (11 ER+, 10 TNBC, 5 HER2+), raw counts, 9 major cell types.
 
     \begin{figure}
       \centering
-      \includegraphics[width=0.92\linewidth]{figures/celltype-EDA.png}
-      \caption{Cell distribution across patients}
+      \includegraphics[width=0.88\linewidth]{figures/celltype-EDA.png}
+      \caption{Cells per patient (coloured by subtype) and cell-type composition per patient.}
     \end{figure}
 
+    \heading{Main risks of the data}
+    \begin{itemize}
+      \item \textbf{Patient = batch:} each patient has a single sequencing batch, technique and preservation type, so patient biology and technical effects cannot be separated.
+      \item \textbf{Confounding:} subtype is mixed with tumour grade and preservation, so a model can predict the subtype from them instead of from tumour biology.
+      \item \textbf{Missing tumour cells:} 6 patients have no Cancer Epithelial cells, which carry the subtype markers.
+      \item \textbf{Few patients:} with 26 patients (only 5 HER2+), every result has a large variance.
+    \end{itemize}
+  \end{block}
+
+  \begin{block}{3. Protocol}
+
+    \begin{itemize}
+      \item \textbf{Split by patient:} 5 folds, stratified by subtype. All cells of a patient are either in train or in test, so the model is always evaluated on unseen patients.
+      \item \textbf{HVG selection on train only:} 2500 highly variable genes, with variability measured within each patient so that one patient cannot dominate the list. ESR1 (ER), PGR (PR) and ERBB2 (HER2) are forced in if they are not selected, so the subtype signal is never lost.
+      \item \textbf{10 latent dimensions for all models:} in a PCA sweep of 5--50 dimensions, bio conservation plateaus from 10 on while patient mixing keeps falling.
+      \item \textbf{No leakage:} scaling and model weights are fitted on train; test patients are only projected.
+      \item \textbf{Evaluation on the test cells:}
+      \begin{itemize}
+        \item \emph{Biological conservation:} ARI and NMI between k-means clusters and the true cell types, and cell-type silhouette (ASW).
+        \item \emph{Patient mixing:} normalised entropy of patients among the 50 nearest neighbours (0 = each patient isolated, 1 = fully mixed).
+      \end{itemize}
+    \end{itemize}
+
     \begin{figure}
       \centering
-      \includegraphics[width=0.92\linewidth]{figures/hvg_choice.png}
-      \caption{HVGs selection}
+      \includegraphics[width=0.6\linewidth]{figures/hvg_choice.png}
+      \caption{Choice of the number of HVGs.}
     \end{figure}
   \end{block}
+
+  \begin{block}{4. Model Sequence}
+
+    Each model addresses a limitation of the previous one.
+
+    \heading{PCA (baseline)}
+    Linear projection to 10 components of the log-normalised (log1p CP10k), scaled expression. Fitted on train cells; test patients are projected. \textit{Limitations:} Gaussian, linear, and blind to the patient.
+
+    \heading{scVI}
+    VAE on the \textbf{raw counts} with a negative binomial likelihood; library size $\ell_n$ and patient $s_n$ (as batch) are given to the decoder, so the 10-d latent $z_n$ does not have to store them:
+    \[ x_{ng} \sim \mathrm{NB}\big(\ell_n\,\rho_g(z_n, s_n),\ \theta_g\big) \]
+    We compare scVI without batch and with batch = patient.
+
+    \begin{figure}
+      \centering
+      \includegraphics[width=0.49\linewidth]{figures/scvi_umap.png}\hfill
+      \includegraphics[width=0.49\linewidth]{figures/scvi_entropy_per_celltype.png}
+      \caption{Test patients, fold 0. \textbf{Left:} UMAP coloured by cell type, patient and subtype (top: no batch; bottom: batch = patient). \textbf{Right:} patient mixing per cell type. With batch = patient, immune and stromal cells mix across patients, while Cancer Epithelial cells stay patient-specific, as expected for tumour clones.}
+    \end{figure}
+
+
+  \end{block}
+
 \end{column}
 
 \separatorcolumn
 
+% ====================
+% RIGHT COLUMN
+% ====================
 \begin{column}{\colwidth}
 
-  \begin{block}{Data Splits \& Evaluation Protocol}
+  \begin{block}{4. Model Sequence (cont.)}
 
-    [TODO: Explain train/test splits]
+    \heading{scVI (cont.)}
+    \begin{figure}
+      \centering
+      \includegraphics[width=0.6\linewidth]{figures/scvi_ppc.png}
+      \caption{Posterior predictive check (fold 0, 5000 test cells). The NB model reproduces the gene variance and the fraction of zeros (real 0.915, scVI 0.911, Poisson 0.843) much better than a Poisson null.}
+    \end{figure}
+
+    \heading{LDVAE}
+    [TODO]
+
+    \heading{MrVI}
+    [TODO]
+
+    \heading{scANVI}
+    [TODO]
+  \end{block}
+
+  \begin{block}{5. Results}
+
+    \begin{table}
+      \centering
+      \begin{tabular}{l c c c c}
+        \toprule
+        \textbf{Model} & \textbf{ARI} $\uparrow$ & \textbf{NMI} $\uparrow$ & \textbf{ASW} $\uparrow$ & \textbf{Patient entropy} $\uparrow$ \\
+        \midrule
+        PCA                    & 0.738 $\pm$ 0.078 & 0.762 $\pm$ 0.032 & 0.676 $\pm$ 0.021 & 0.236 $\pm$ 0.058 \\
+        scVI (no batch)        & 0.592 $\pm$ 0.096 & 0.766 $\pm$ 0.043 & 0.641 $\pm$ 0.013 & 0.172 $\pm$ 0.036 \\
+        scVI (batch = patient) & 0.658 $\pm$ 0.181 & 0.792 $\pm$ 0.061 & 0.643 $\pm$ 0.017 & 0.286 $\pm$ 0.054 \\
+        LDVAE  & -- & -- & -- & -- \\
+        MrVI   & -- & -- & -- & -- \\
+        scANVI & -- & -- & -- & -- \\
+        \bottomrule
+      \end{tabular}
+      \caption{Mean $\pm$ std over the 5 folds, computed on the test patients' cells.}
+    \end{table}
+
     \begin{itemize}
-      \item \textbf{Split design:} [TODO: Describe split structure and held-out evaluation setup.]
-      \item \textbf{Evaluation metrics:} [TODO: List biological conservation and batch/patient integration or downstream metrics.]
+      \item \textbf{scVI with batch = patient} gives the best patient mixing (entropy 0.286) and the highest NMI, without losing cell-type separation (ASW similar to scVI without batch).
+      \item \textbf{PCA} keeps the highest ARI and ASW: on major cell types, a linear baseline is hard to beat.
+      \item \textbf{scVI without batch} mixes patients the least (0.172): without the patient covariate, the latent space stores patient identity.
+      \item The fold-to-fold variance is large (ARI std 0.181 for scVI with batch), so differences between models must be read with caution.
     \end{itemize}
   \end{block}
 
-  \begin{block}{Models \& Comparisons}
+  \begin{block}{6. Interpretability}
 
-    \heading{5.1 PCA (Baseline Model)}
-    [TODO: Analysis and explanation of PCA.]
+    [TODO]
+  \end{block}
 
-    \heading{5.2 scVI}
-    [TODO: Analysis and explanation of scVI.]
+  \begin{block}{7. Limitations}
 
-    \heading{5.3 MrVI}
-    [TODO: Analysis and explanation of MrVI.]
-
-    \heading{5.4 LDVAE}
-    [TODO: Analysis and explanation of LDVAE.]
+    [TODO]
   \end{block}
 
   \begin{block}{References}
