@@ -4,3 +4,46 @@ This repository explores single-cell transcriptomics for personalised oncology. 
 
 The goal of this project is to assess how effectively deep generative latent spaces capture underlying transcriptional profiles and cell-type heterogeneity across breast cancer single cells while controlling for patient-level technical variation.
 
+# Data
+
+Obtained from [here](https://cellxgene.cziscience.com/collections/65db5560-7aeb-4c66-b150-5bd914480eb8).  We have 100.064 cells on h5ad files on CELLXGENE data which comes from 26 different patients. Each of this cells have 28523 genes. 
+
+
+# Models
+
+We used different dimensionality reduction and deep generative models, evaluated how well they conserved biological factors and how they were able to correct batch errors.
+
+## PCA
+
+Used as a baseline model due to its simplicity (it performs a linear decomposition). It is not specialized in modeling cell or gene data, however, it obtained reasonable results, which is actually surprising.
+Also as it was the simplest model to deploy (from a computational point of view) it was also used to select the number of highly variable genes used and the latent dimensions used across the models.
+
+## scVI
+
+## MrVI
+
+Splits each latent into two different latents, one is focused on preserving cell type identity whereas the other incorporates patient ID to the latent. For this reason, the first latent obtains much better cell preservation values while also having a high entropy when taking into account elements such as patient ID or batch run.
+
+
+## LDVAE
+
+
+# Repository Strucutre
+
+- Data/ :
+    Has the load_data.py file and the splits parquet, when downloaded it also contains the h5ad data file.
+
+- Exploratory Notebooks/ :
+    Contains initial EDA of the data
+
+- poster/ :
+    Develops the poster containing the main insights obtained
+
+- src/: 
+    Python files containing main logic behind obtaining the same metrics, data preprocessing, hvgs and data splits.
+
+`LDVAE.ipynb`: LDVAE model implementation, 5 fold evaluation, additional interpretation explanation
+`MrVI.ipynb`: MrVI model implementation, 5 fold evaluation, additional comparison between its two generated latents
+`PCA.ipynb`: Baseline model implementation, 5 fold evaluation, contains HVG and N_LATENT selection as well
+`scVI.ipynb`: scVI model implementation, 5 fold evaluation, additional generation checks.
+
