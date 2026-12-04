@@ -18,6 +18,7 @@
 \usepackage{pgfplots}
 \pgfplotsset{compat=1.14}
 \usepackage{anyfontsize}
+\usepackage{natbib}  % Citations for APA style
 
 % ====================
 % Lengths
@@ -84,66 +85,63 @@
 
     \begin{itemize}
       \item \textbf{Clinical question:} breast cancer is treated according to its subtype (ER+, HER2+ or TNBC). We ask what a single-cell latent space tells us about the patient and their tumour.
-      \item \textbf{Problem:} in single-cell data, cells from the same patient look alike for technical reasons. A good representation must keep cell-type biology while not grouping cells only by patient.
-      \item \textbf{Approach:} a sequence of models, from linear PCA to deep generative models, all evaluated on unseen patients with the same leak-free protocol.
     \end{itemize}
   \end{block}
 
   \begin{block}{2. Data (EDA)}
 
-    Wu et al.\ (2021) breast cancer atlas: \textbf{100,064 cells} from \textbf{26 primary tumours} (11 ER+, 10 TNBC, 5 HER2+), raw counts, 9 major cell types.
+    Obtained from \citet{wu2021breast} breast cancer atlas: \textbf{100,064 cells} from \textbf{26 primary tumours} (11 ER+, 10 TNBC, 5 HER2+), raw counts, 9 major cell types.
 
     \begin{figure}
       \centering
-      \includegraphics[width=0.88\linewidth]{figures/celltype-EDA.png}
+      \includegraphics[width=1.0\linewidth]{figures/celltype-EDA.png}
       \caption{Cells per patient (coloured by subtype) and cell-type composition per patient.}
     \end{figure}
 
-    \heading{Main risks of the data}
-    \begin{itemize}
-      \item \textbf{Patient = batch:} each patient has a single sequencing batch, technique and preservation type, so patient biology and technical effects cannot be separated.
-      \item \textbf{Confounding:} subtype is mixed with tumour grade and preservation, so a model can predict the subtype from them instead of from tumour biology.
-      \item \textbf{Missing tumour cells:} 6 patients have no Cancer Epithelial cells, which carry the subtype markers.
-      \item \textbf{Few patients:} with 26 patients (only 5 HER2+), every result has a large variance.
-    \end{itemize}
+    % \heading{Main risks of the data}
+    % \begin{itemize}
+    %   \item \textbf{Patient = batch:} each patient has a single sequencing batch, technique and preservation type, so patient biology and technical effects cannot be separated.
+    %   \item \textbf{Confounding:} subtype is mixed with tumour grade and preservation, so a model can predict the subtype from them instead of from tumour biology.
+    %   \item \textbf{Missing tumour cells:} 6 patients have no Cancer Epithelial cells, which carry the subtype markers.
+    %   \item \textbf{Few patients:} with 26 patients (only 5 HER2+), every result has a large variance.
+    % \end{itemize}
+
   \end{block}
 
   \begin{block}{3. Protocol}
 
     \begin{itemize}
-      \item \textbf{Split by patient:} 5 folds, stratified by subtype. All cells of a patient are either in train or in test, so the model is always evaluated on unseen patients.
-      \item \textbf{HVG selection on train only:} 2500 highly variable genes, with variability measured within each patient so that one patient cannot dominate the list. ESR1 (ER), PGR (PR) and ERBB2 (HER2) are forced in if they are not selected, so the subtype signal is never lost.
+      \item \textbf{Split by patient:} 5 folds, stratified by subtype and split by patients.
+      \item \textbf{HVG selection on train only:} 2500 highly variable genes and \emph{ESR1 (ER)}, \emph{PGR (PR)} and \emph{ERBB2 (HER2)}.
       \item \textbf{10 latent dimensions for all models:} in a PCA sweep of 5--50 dimensions, bio conservation plateaus from 10 on while patient mixing keeps falling.
-      \item \textbf{No leakage:} scaling and model weights are fitted on train; test patients are only projected.
       \item \textbf{Evaluation on the test cells:}
       \begin{itemize}
-        \item \emph{Biological conservation:} ARI and NMI between k-means clusters and the true cell types, and cell-type silhouette (ASW).
-        \item \emph{Patient mixing:} normalised entropy of patients among the 50 nearest neighbours (0 = each patient isolated, 1 = fully mixed).
+        \item \emph{Biological conservation:} ARI, NMI and cell-type silhouette (ASW).
+        \item \emph{Patient mixing:} normalised entropy of patients among the 50 nearest neighbours.
       \end{itemize}
     \end{itemize}
 
     \begin{figure}
       \centering
-      \includegraphics[width=0.6\linewidth]{figures/hvg_choice.png}
+      \includegraphics[width=1.0\linewidth]{figures/hvg_choice.png}
       \caption{Choice of the number of HVGs.}
     \end{figure}
   \end{block}
 
   \begin{block}{4. Model Sequence}
 
-    Each model addresses a limitation of the previous one.
+    PCA was used as a baseline model, the remaining were implemented with the scVI-tools library. \citep{gayoso2022scvitools}
+    \heading{PCA \citep{pearson1901pca}}
+    Linear projection  to 10 components of the log-normalised (log1p CP10k), scaled expression. Fitted on train cells; test patients are projected. \textit{Limitations:} Gaussian, linear, and blind to the patient.
 
-    \heading{PCA (baseline)}
-    Linear projection to 10 components of the log-normalised (log1p CP10k), scaled expression. Fitted on train cells; test patients are projected. \textit{Limitations:} Gaussian, linear, and blind to the patient.
-
-    \heading{scVI}
+    \heading{scVI \citep{lopez2018scvi}}
     VAE on the \textbf{raw counts} with a negative binomial likelihood; library size $\ell_n$ and patient $s_n$ (as batch) are given to the decoder, so the 10-d latent $z_n$ does not have to store them:
     \[ x_{ng} \sim \mathrm{NB}\big(\ell_n\,\rho_g(z_n, s_n),\ \theta_g\big) \]
     We compare scVI without batch and with batch = patient.
 
     \begin{figure}
       \centering
-      \includegraphics[width=0.49\linewidth]{figures/scvi_umap.png}\hfill
+      \includegraphics[width=0.6\linewidth]{figures/scvi_ppc.png}\hfill
       \includegraphics[width=0.49\linewidth]{figures/scvi_entropy_per_celltype.png}
       \caption{Test patients, fold 0. \textbf{Left:} UMAP coloured by cell type, patient and subtype (top: no batch; bottom: batch = patient). \textbf{Right:} patient mixing per cell type. With batch = patient, immune and stromal cells mix across patients, while Cancer Epithelial cells stay patient-specific, as expected for tumour clones.}
     \end{figure}
@@ -162,20 +160,18 @@
 
   \begin{block}{4. Model Sequence (cont.)}
 
-    \heading{scVI (cont.)}
+    \heading{LDVAE \citep{svensson2020ldvae}}
+    [TODO]
+
+    \heading{MrVI \citep{boyeau2025mrvi}}
+    Provides two latent spaces for each cell. One for capturing the cell variation across the different cell states. The other latent incorporates the patient ID information.
     \begin{figure}
       \centering
-      \includegraphics[width=0.6\linewidth]{figures/scvi_ppc.png}
-      \caption{Posterior predictive check (fold 0, 5000 test cells). The NB model reproduces the gene variance and the fraction of zeros (real 0.915, scVI 0.911, Poisson 0.843) much better than a Poisson null.}
+      \includegraphics[width=1.0\linewidth]{figures/mrvi_umap.png}
+      \caption{Latent spaces for $u_n$ and $z_n$}
     \end{figure}
 
-    \heading{LDVAE}
-    [TODO]
-
-    \heading{MrVI}
-    [TODO]
-
-    \heading{scANVI}
+    \heading{scANVI \citep{xu2021scanvi}}
     [TODO]
   \end{block}
 
@@ -213,13 +209,16 @@
 
   \begin{block}{7. Limitations}
 
-    [TODO]
+    \begin{itemize}
+      \item \textbf{Computational}
+      \item \textbf{Small number of patients}
+    \end{itemize}
   \end{block}
 
   \begin{block}{References}
 
     \nocite{*}
-    \footnotesize{\bibliographystyle{plain}\bibliography{poster}}
+    \footnotesize{\bibliographystyle{apalike}\bibliography{poster}}
 
   \end{block}
 

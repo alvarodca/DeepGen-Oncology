@@ -8,6 +8,7 @@ The goal of this project is to assess how effectively deep generative latent spa
 
 Obtained from [here](https://cellxgene.cziscience.com/collections/65db5560-7aeb-4c66-b150-5bd914480eb8).  We have 100.064 cells on h5ad files on CELLXGENE data which comes from 26 different patients. Each of this cells have 28523 genes. 
 
+We performed a 5 fold train/test stratified split on their tumor type. We also considered applying a Leave One Patient Out (LOPO) Cross Validation and a split based on the patients batch run. However, with each fold this required updating the number of HVGs and changing the chosen cells, therefore, we would be dealing with a different model per fold. Due to our limited computational resources we used the 5 fold train/test. As we have 26 patients, eventually we are losing a big part of the training set, in exchange for a more robust validation, something from where the LOPO validation would have suffered. Finally, methods such as scVI took care of this and were able to correct for batch run, therefore this data splits seemed like the appropriate steps considering our circunstances.
 
 # Models
 
@@ -24,9 +25,12 @@ Also as it was the simplest model to deploy (from a computational point of view)
 
 Splits each latent into two different latents, one is focused on preserving cell type identity whereas the other incorporates patient ID to the latent. For this reason, the first latent obtains much better cell preservation values while also having a high entropy when taking into account elements such as patient ID or batch run.
 
+![MrVI Latents](images/mrvi_umap.png)
+
 
 ## LDVAE
 
+# Comparison
 
 # Repository Strucutre
 
@@ -43,7 +47,10 @@ Splits each latent into two different latents, one is focused on preserving cell
     Python files containing main logic behind obtaining the same metrics, data preprocessing, hvgs and data splits.
 
 `LDVAE.ipynb`: LDVAE model implementation, 5 fold evaluation, additional interpretation explanation
+
 `MrVI.ipynb`: MrVI model implementation, 5 fold evaluation, additional comparison between its two generated latents
+
 `PCA.ipynb`: Baseline model implementation, 5 fold evaluation, contains HVG and N_LATENT selection as well
+
 `scVI.ipynb`: scVI model implementation, 5 fold evaluation, additional generation checks.
 
