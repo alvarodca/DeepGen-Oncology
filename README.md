@@ -30,6 +30,12 @@ Splits each latent into two different latents, one is focused on preserving cell
 
 ## LDVAE
 
+It is scVI with a linear decoder. Each latent dimension can then be read directly from the genes it uses, so every dimension becomes a gene program. We lose some flexibility when reconstructing the counts, but the latent space becomes interpretable. Positive weights are used (softplus) for interpretability and L1 sparsity for lower genes per program.
+
+Without seeing any subtype label, two dimensions of the cancer cells separate the breast cancer subtypes: the proliferation dimension is high in TNBC patients and the ER/luminal dimension is high in ER+ patients. This also holds for the test patients (red dots), which the model never saw. However, the names of the gene programs were obtained with the help of AI, so these results should be checked by domain experts.
+
+![LDVAE Subtypes](images/ldvae_latent_subtype.png)
+
 # Comparison
 
 # Repository Strucutre
