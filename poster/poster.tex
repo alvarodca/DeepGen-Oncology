@@ -161,13 +161,13 @@
   \begin{block}{4. Model Sequence (cont.)}
 
     \heading{LDVAE \citep{svensson2020ldvae}}
-    [TODO]
+    scVI with a linear decoder, made positive and sparse so each dimension is one readable gene program.
 
     \heading{MrVI \citep{boyeau2025mrvi}}
     Provides two latent spaces for each cell. One for capturing the cell variation across the different cell states. The other latent incorporates the patient ID information.
     \begin{figure}
       \centering
-      \includegraphics[width=1.0\linewidth]{figures/mrvi_umap.png}
+      \includegraphics[width=0.65\linewidth]{figures/mrvi_umap.png}
       \caption{Latent spaces for $u_n$ and $z_n$}
     \end{figure}
 
@@ -186,8 +186,8 @@
         PCA                    & 0.738 $\pm$ 0.078 & 0.762 $\pm$ 0.032 & 0.676 $\pm$ 0.021 & 0.236 $\pm$ 0.058 \\
         scVI (no batch)        & 0.592 $\pm$ 0.096 & 0.766 $\pm$ 0.043 & 0.641 $\pm$ 0.013 & 0.172 $\pm$ 0.036 \\
         scVI (batch = patient) & 0.658 $\pm$ 0.181 & 0.792 $\pm$ 0.061 & 0.643 $\pm$ 0.017 & 0.286 $\pm$ 0.054 \\
-        LDVAE  & -- & -- & -- & -- \\
-        MrVI   & -- & -- & -- & -- \\
+        LDVAE (pos + sparse)   & 0.688 $\pm$ 0.134 & 0.810 $\pm$ 0.057 & 0.671 $\pm$ 0.015 & 0.192 $\pm$ 0.038 \\
+        MrVI                   & 0.704 $\pm$ 0.181 & 0.814 $\pm$ 0.070 & 0.712 $\pm$ 0.015 & 0.254 $\pm$ 0.039 \\
         scANVI & -- & -- & -- & -- \\
         \bottomrule
       \end{tabular}
@@ -195,16 +195,22 @@
     \end{table}
 
     \begin{itemize}
-      \item \textbf{scVI with batch = patient} gives the best patient mixing (entropy 0.286) and the highest NMI, without losing cell-type separation (ASW similar to scVI without batch).
-      \item \textbf{PCA} keeps the highest ARI and ASW: on major cell types, a linear baseline is hard to beat.
-      \item \textbf{scVI without batch} mixes patients the least (0.172): without the patient covariate, the latent space stores patient identity.
-      \item The fold-to-fold variance is large (ARI std 0.181 for scVI with batch), so differences between models must be read with caution.
+      \item \textbf{MrVI} keeps cell types best (NMI 0.814, ASW 0.712) while mixing patients well.
+      \item \textbf{scVI with batch = patient} gives the best patient mixing (entropy 0.286), without losing cell-type separation (ASW similar to scVI without batch).
+      \item \textbf{PCA} keeps the highest ARI: on major cell types, a linear baseline is hard to beat.
     \end{itemize}
   \end{block}
 
   \begin{block}{6. Interpretability}
 
-    [TODO]
+    Without seeing the subtype, two LDVAE dimensions of the cancer cells identify it: $z_1$ proliferation (\emph{PLK1}, overexpressed in TNBC \citep{maire2013plk1}) is high in TNBC, and the $z_9$ ER/luminal (\emph{AGR3}, linked to ER$\alpha$ \citep{garczyk2015agr3}) is high in ER+.
+
+    \begin{figure}
+      \centering
+      \includegraphics[width=0.68\linewidth]{figures/ldvae_latent_subtype.png}
+      \caption{Mean latent value of each patient's Cancer Epithelial cells (fold 0 model, patients with $\geq$20 cancer cells, red = test patients).}
+    \end{figure}
+
   \end{block}
 
   \begin{block}{7. Limitations}
@@ -212,6 +218,7 @@
     \begin{itemize}
       \item \textbf{Computational}
       \item \textbf{Small number of patients}
+      \item \textbf{Lack of biological domain knowlege (would have to discuss results with experts).}
     \end{itemize}
   \end{block}
 
