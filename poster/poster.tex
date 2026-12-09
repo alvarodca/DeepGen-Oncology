@@ -48,11 +48,11 @@
 % Footer (optional)
 % ====================
 
-\footercontent{
-  Machine Learning for Healthcare --- Final Project \hfill
-  Universidad Carlos III de Madrid \hfill
-  December 2026}
-% (can be left out to remove footer)
+% \footercontent{
+%   Machine Learning for Healthcare --- Final Project \hfill
+%   Universidad Carlos III de Madrid \hfill
+%   December 2026}
+
 
 % ====================
 % Logo (optional)
@@ -86,6 +86,8 @@
     \begin{itemize}
       \item \textbf{Clinical question:} breast cancer is treated according to its subtype (ER+, HER2+ or TNBC). We ask what a single-cell latent space tells us about the patient and their tumour.
     \end{itemize}
+
+    Full code and results can be found on Github. \href{https://github.com/alvarodca/DeepGen-Oncology}{github.com/alvarodca/DeepGen-Oncology}
   \end{block}
 
   \begin{block}{2. Data (EDA)}
@@ -97,14 +99,6 @@
       \includegraphics[width=1.0\linewidth]{figures/celltype-EDA.png}
       \caption{Cells per patient (coloured by subtype) and cell-type composition per patient.}
     \end{figure}
-
-    % \heading{Main risks of the data}
-    % \begin{itemize}
-    %   \item \textbf{Patient = batch:} each patient has a single sequencing batch, technique and preservation type, so patient biology and technical effects cannot be separated.
-    %   \item \textbf{Confounding:} subtype is mixed with tumour grade and preservation, so a model can predict the subtype from them instead of from tumour biology.
-    %   \item \textbf{Missing tumour cells:} 6 patients have no Cancer Epithelial cells, which carry the subtype markers.
-    %   \item \textbf{Few patients:} with 26 patients (only 5 HER2+), every result has a large variance.
-    % \end{itemize}
 
   \end{block}
 
@@ -135,18 +129,19 @@
     Linear projection  to 10 components of the log-normalised (log1p CP10k), scaled expression. Fitted on train cells; test patients are projected. \textit{Limitations:} Gaussian, linear, and blind to the patient.
 
     \heading{scVI \citep{lopez2018scvi}}
-    VAE on the \textbf{raw counts} with a negative binomial likelihood; library size $\ell_n$ and patient $s_n$ (as batch) are given to the decoder, so the 10-d latent $z_n$ does not have to store them:
-    \[ x_{ng} \sim \mathrm{NB}\big(\ell_n\,\rho_g(z_n, s_n),\ \theta_g\big) \]
-    We compare scVI without batch and with batch = patient.
+    VAE on the \textbf{raw counts} with a negative binomial likelihood. Library size and patient (as batch) are given to the decoder, so the 10-d latent does not have to store them. We compare scVI without batch and with batch = patient.
 
     \begin{figure}
       \centering
-      \includegraphics[width=0.6\linewidth]{figures/scvi_ppc.png}\hfill
-      \includegraphics[width=0.49\linewidth]{figures/scvi_entropy_per_celltype.png}
-      \caption{Test patients, fold 0. \textbf{Left:} UMAP coloured by cell type, patient and subtype (top: no batch; bottom: batch = patient). \textbf{Right:} patient mixing per cell type. With batch = patient, immune and stromal cells mix across patients, while Cancer Epithelial cells stay patient-specific, as expected for tumour clones.}
+      \includegraphics[width=0.8\linewidth]{figures/scvi_entropy_per_celltype.png}
+      \caption{Patient mixing per cell type (test patients, fold 0). With batch = patient, immune and stromal cells mix across patients, while Cancer Epithelial cells stay patient-specific, as expected for tumour clones.}
     \end{figure}
 
+    \heading{LDVAE \citep{svensson2020ldvae}}
+    scVI with a linear decoder, made positive and sparse so each dimension is one readable gene program.
 
+    \heading{scANVI \citep{xu2021scanvi}}
+    scVI with one extra input: the cell type of the training cells, used as a guide while building the latent space (test cells are embedded without their labels). 
   \end{block}
 
 \end{column}
@@ -160,45 +155,31 @@
 
   \begin{block}{4. Model Sequence (cont.)}
 
-    \heading{LDVAE \citep{svensson2020ldvae}}
-    scVI with a linear decoder, made positive and sparse so each dimension is one readable gene program.
-
     \heading{MrVI \citep{boyeau2025mrvi}}
     Provides two latent spaces for each cell. One for capturing the cell variation across the different cell states. The other latent incorporates the patient ID information.
     \begin{figure}
       \centering
-      \includegraphics[width=0.65\linewidth]{figures/mrvi_umap.png}
+      \includegraphics[width=0.8\linewidth]{figures/mrvi_umap.png}
       \caption{Latent spaces for $u_n$ and $z_n$}
     \end{figure}
 
-    \heading{scANVI \citep{xu2021scanvi}}
-    [TODO]
   \end{block}
 
   \begin{block}{5. Results}
 
-    \begin{table}
-      \centering
-      \begin{tabular}{l c c c c}
-        \toprule
-        \textbf{Model} & \textbf{ARI} $\uparrow$ & \textbf{NMI} $\uparrow$ & \textbf{ASW} $\uparrow$ & \textbf{Patient entropy} $\uparrow$ \\
-        \midrule
-        PCA                    & 0.738 $\pm$ 0.078 & 0.762 $\pm$ 0.032 & 0.676 $\pm$ 0.021 & 0.236 $\pm$ 0.058 \\
-        scVI (no batch)        & 0.592 $\pm$ 0.096 & 0.766 $\pm$ 0.043 & 0.641 $\pm$ 0.013 & 0.172 $\pm$ 0.036 \\
-        scVI (batch = patient) & 0.658 $\pm$ 0.181 & 0.792 $\pm$ 0.061 & 0.643 $\pm$ 0.017 & 0.286 $\pm$ 0.054 \\
-        LDVAE (pos + sparse)   & 0.688 $\pm$ 0.134 & 0.810 $\pm$ 0.057 & 0.671 $\pm$ 0.015 & 0.192 $\pm$ 0.038 \\
-        MrVI                   & 0.704 $\pm$ 0.181 & 0.814 $\pm$ 0.070 & 0.712 $\pm$ 0.015 & 0.254 $\pm$ 0.039 \\
-        scANVI & -- & -- & -- & -- \\
-        \bottomrule
-      \end{tabular}
-      \caption{Mean $\pm$ std over the 5 folds, computed on the test patients' cells.}
-    \end{table}
-
-    \begin{itemize}
-      \item \textbf{MrVI} keeps cell types best (NMI 0.814, ASW 0.712) while mixing patients well.
-      \item \textbf{scVI with batch = patient} gives the best patient mixing (entropy 0.286), without losing cell-type separation (ASW similar to scVI without batch).
-      \item \textbf{PCA} keeps the highest ARI: on major cell types, a linear baseline is hard to beat.
+     \begin{itemize}
+      \item \textbf{MrVI} keeps cell types best on all three bio metrics (ARI 0.658, NMI 0.797, ASW 0.715).
+      \item \textbf{scANVI} comes second, so the cell-type labels help a little over scVI.
+      \item \textbf{scVI with batch = patient} gives the best patient mixing (entropy 0.286, also the highest iLISI and BRAS), with cell-type separation similar to scVI without batch.
+      \item \textbf{PCA} has the lowest ARI and ASW; for ARI the gap to the deep models is within the fold-to-fold spread.
     \end{itemize}
+  
+    \begin{figure}
+      \centering
+      \includegraphics[width=0.8\linewidth]{figures/comparison_fold1.png}
+      \caption{Full scib-metrics benchmark on the test patients of one fold. Similar approach as in \citep{luecken2022benchmarking}}
+    \end{figure}
+
   \end{block}
 
   \begin{block}{6. Interpretability}
@@ -207,7 +188,7 @@
 
     \begin{figure}
       \centering
-      \includegraphics[width=0.68\linewidth]{figures/ldvae_latent_subtype.png}
+      \includegraphics[width=0.8\linewidth]{figures/ldvae_latent_subtype.png}
       \caption{Mean latent value of each patient's Cancer Epithelial cells (fold 0 model, patients with $\geq$20 cancer cells, red = test patients).}
     \end{figure}
 
@@ -216,15 +197,14 @@
   \begin{block}{7. Limitations}
 
     \begin{itemize}
-      \item \textbf{Computational}
-      \item \textbf{Small number of patients}
+      \item \textbf{Computational} 
+      \item \textbf{Small number of patients} 
       \item \textbf{Lack of biological domain knowlege (would have to discuss results with experts).}
     \end{itemize}
   \end{block}
 
   \begin{block}{References}
 
-    \nocite{*}
     \footnotesize{\bibliographystyle{apalike}\bibliography{poster}}
 
   \end{block}
