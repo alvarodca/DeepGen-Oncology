@@ -1,6 +1,7 @@
 """Load the atlas and attach the shared folds; get train/test masks per fold.
 
-The .h5ad is gitignored and lives outside the repo. Edit CANDIDATES if needed.
+The .h5ad is gitignored. It is looked for in CANDIDATES and, if missing,
+downloaded from CELLxGENE to data/wu_2021_breast_cancer.h5ad.
 """
 from __future__ import annotations
 from pathlib import Path
@@ -16,10 +17,47 @@ CANDIDATES = [REPO.parent / "wu2021_brca.h5ad",
               REPO / "wu2021_brca.h5ad"]
 
 
-def find_h5ad() -> Path:
+CXG_COLLECTION_ID = "dea97145-f712-431c-a223-6b5f565f362a"
+CXG_DATASET_ID = "9fddb063-056d-4202-8b8a-4b0ee531d3ce"
+DOWNLOAD_PATH = REPO / "data" / "wu_2021_breast_cancer.h5ad"
+
+
+def download_from_cellxgene(dest: str | Path = DOWNLOAD_PATH) -> Path:
+    """Download the Wu 2021 atlas (~850 MB) from CELLxGENE to `dest`."""
+    import json, shutil, ssl, urllib.request
+    try:
+        import certifi
+        ctx = ssl.create_default_context(cafile=certifi.where())
+    except ImportError:
+        ctx = ssl.create_default_context()
+
+    dest = Path(dest)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    api_url = (f"https://api.cellxgene.cziscience.com/curation/v1/collections/"
+               f"{CXG_COLLECTION_ID}/datasets/{CXG_DATASET_ID}")
+    with urllib.request.urlopen(api_url, context=ctx) as r:
+        meta = json.load(r)
+    url = next((a["url"] for a in meta.get("assets", []) if a.get("filetype") == "H5AD"), None)
+    if url is None:
+        raise ValueError("No H5AD file found in the CELLxGENE dataset metadata.")
+
+    print(f"Downloading {url} (~850 MB), this can take a while...")
+    tmp = dest.with_suffix(".h5ad.part")
+    with urllib.request.urlopen(url, context=ctx) as r, open(tmp, "wb") as f:
+        shutil.copyfileobj(r, f, length=16 * 1024 * 1024)
+    tmp.rename(dest)
+    print("Download complete.")
+    return dest
+
+
+def find_h5ad(download: bool = True) -> Path:
+    """Return the first existing h5ad in CANDIDATES; download it if none exists."""
     p = next((c for c in CANDIDATES if c.exists()), None)
     if p is None:
-        raise FileNotFoundError(f"h5ad not found; tried {CANDIDATES}")
+        if not download:
+            raise FileNotFoundError(f"h5ad not found; tried {CANDIDATES}")
+        print("Data not found locally, downloading it from CELLxGENE.")
+        p = download_from_cellxgene()
     return p
 
 
@@ -66,3 +104,15 @@ def iter_folds(adata, scheme="fold_5"):
     for v in pd.unique(adata.obs[scheme].astype(str)):
         tr, te = fold_mask(adata, scheme, v)
         yield v, tr, te
+
+
+def to_gene_symbols(adata):
+    """Use gene symbols (e.g. ESR1) as var_names instead of Ensembl IDs.
+
+    The Ensembl IDs are kept in var["ensembl_id"]. Works in place and returns adata.
+    """
+    if "feature_name" in adata.var:
+        adata.var["ensembl_id"] = adata.var_names
+        adata.var_names = adata.var["feature_name"].astype(str)
+    adata.var_names_make_unique()
+    return adata
